@@ -218,6 +218,7 @@
     const lbDownload = document.getElementById("lbDownload");
     const lbClose = document.getElementById("lbClose");
 
+    // 保持 images.json 顺序：最新文件在前
     let images = [];
 
     function pathOf(name) {
@@ -226,12 +227,15 @@
 
     function render(filter = "") {
       const q = filter.trim().toLowerCase();
-      const list = q ? images.filter((n) => n.toLowerCase().includes(q)) : images;
+      const list = q
+        ? images.filter((item) => item.name.toLowerCase().includes(q))
+        : images;
       countEl.textContent = q
         ? `显示 ${list.length} / ${images.length} 张`
-        : `共 ${images.length} 张`;
+        : `共 ${images.length} 张 · 最新在前`;
       grid.innerHTML = "";
-      for (const name of list) {
+      for (const item of list) {
+        const name = item.name;
         const src = pathOf(name);
         const card = document.createElement("article");
         card.className = "card";
@@ -288,7 +292,8 @@
         const zip = new JSZip();
         const folder = zip.folder("球衣修衣样张");
         let done = 0;
-        for (const name of images) {
+        for (const item of images) {
+          const name = item.name;
           downloadAllBtn.textContent = `打包中 ${++done}/${images.length}`;
           const res = await fetch(pathOf(name));
           if (!res.ok) throw new Error("下载失败: " + name);
@@ -312,8 +317,11 @@
     fetch("images.json")
       .then((r) => r.json())
       .then((list) => {
-        images = Array.isArray(list) ? list : [];
-        images.sort((a, b) => a.localeCompare(b, "zh"));
+        const raw = Array.isArray(list) ? list : [];
+        // 兼容旧格式（纯文件名字符串）；新格式含 mtime，已按最新在前排好
+        images = raw.map((x) =>
+          typeof x === "string" ? { name: x, mtime: 0 } : { name: x.name, mtime: x.mtime || 0 }
+        );
         render();
       })
       .catch(() => {
