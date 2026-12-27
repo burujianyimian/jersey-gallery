@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>球衣修衣样张</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --panel: #171b22;
+      --text: #f2f4f7;
+      --muted: #9aa3b2;
+      --line: #2a3140;
+      --accent: #e8b84a;
+      --accent-ink: #1a1406;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #243049 0%, transparent 55%),
+        radial-gradient(900px 400px at 100% 0%, #2a2215 0%, transparent 50%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 2rem 1.25rem 1rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    h1 {
+      margin: 0 0 0.4rem;
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      letter-spacing: 0.02em;
+    }
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+      margin-top: 1.1rem;
+    }
+    .count {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-right: auto;
+    }
+    button, .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    button.primary, .btn.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .search {
+      flex: 1 1 180px;
+      min-width: 160px;
+      max-width: 280px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.9rem;
+    }
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0.5rem 1.25rem 3rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 0.75rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card button.thumb {
+      border: 0;
+      background: #0a0c10;
+      padding: 0;
+      cursor: zoom-in;
+      aspect-ratio: 3 / 4;
+      display: block;
+      width: 100%;
+    }
+    .card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .meta {
+      padding: 0.55rem 0.6rem 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .name {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.35;
+      word-break: break-all;
+      min-height: 2.6em;
+    }
+    .meta a {
+      color: var(--accent);
+      font-size: 0.8rem;
+      text-decoration: none;
+    }
+    .hidden { display: none !important; }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-inner {
+      max-width: min(960px, 100%);
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .lightbox img {
+      max-width: 100%;
+      max-height: calc(100vh - 5.5rem);
+      object-fit: contain;
+      border-radius: 8px;
+      background: #000;
+    }
+    .lightbox-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-between;
+      color: #ddd;
+      font-size: 0.85rem;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding-bottom: 2rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>球衣修衣样张</h1>
+    <p class="sub">一个链接查看全部样张 · 支持单张下载 / 打包下载</p>
+    <div class="toolbar">
+      <span class="count" id="count">加载中…</span>
+      <input class="search" id="search" type="search" placeholder="搜索文件名…" />
+      <button type="button" class="primary" id="downloadAll">打包下载全部</button>
+    </div>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+  </main>
+  <footer>GitHub Pages 图册 · 右键图片也可另存为</footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lightbox-inner">
+      <img id="lbImg" alt="" />
+      <div class="lightbox-bar">
+        <span id="lbName"></span>
+        <div class="toolbar" style="margin:0">
+          <a class="btn primary" id="lbDownload" download>下载此图</a>
+          <button type="button" id="lbClose">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script>
+    const grid = document.getElementById("grid");
+    const countEl = document.getElementById("count");
+    const searchEl = document.getElementById("search");
+    const downloadAllBtn = document.getElementById("downloadAll");
+    const lightbox = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lbImg");
+    const lbName = document.getElementById("lbName");
+    const lbDownload = document.getElementById("lbDownload");
+    const lbClose = document.getElementById("lbClose");
+
+    let images = [];
+
+    function pathOf(name) {
+      return "images/" + encodeURIComponent(name).replace(/%2F/g, "/");
+    }
+
+    function render(filter = "") {
+      const q = filter.trim().toLowerCase();
+      const list = q ? images.filter((n) => n.toLowerCase().includes(q)) : images;
+      countEl.textContent = q
+        ? `显示 ${list.length} / ${images.length} 张`
+        : `共 ${images.length} 张`;
+      grid.innerHTML = "";
+      for (const name of list) {
+        const src = pathOf(name);
+        const card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML = `
+          <button type="button" class="thumb" data-name="${name.replace(/"/g, "&quot;")}">
+            <img src="${src}" alt="${name}" loading="lazy" decoding="async" />
+          </button>
+          <div class="meta">
+            <div class="name">${name}</div>
+            <a href="${src}" download="${name}">下载</a>
+          </div>`;
+        grid.appendChild(card);
+      }
+    }
+
+    function openLightbox(name) {
+      const src = pathOf(name);
+      lbImg.src = src;
+      lbImg.alt = name;
+      lbName.textContent = name;
+      lbDownload.href = src;
+      lbDownload.setAttribute("download", name);
+      lightbox.classList.add("open");
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove("open");
+      lbImg.removeAttribute("src");
+    }
+
+    grid.addEventListener("click", (e) => {
+      const btn = e.target.closest("button.thumb");
+      if (!btn) return;
+      openLightbox(btn.dataset.name);
+    });
+    lbClose.addEventListener("click", closeLightbox);
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeLightbox();
+    });
+    searchEl.addEventListener("input", () => render(searchEl.value));
+
+    downloadAllBtn.addEventListener("click", async () => {
+      if (!window.JSZip) {
+        alert("打包库加载失败，请单张下载，或检查网络后刷新。");
+        return;
+      }
+      downloadAllBtn.disabled = true;
+      const old = downloadAllBtn.textContent;
+      downloadAllBtn.textContent = "打包中…";
+      try {
+        const zip = new JSZip();
+        const folder = zip.folder("球衣修衣样张");
+        let done = 0;
+        for (const name of images) {
+          downloadAllBtn.textContent = `打包中 ${++done}/${images.length}`;
+          const res = await fetch(pathOf(name));
+          if (!res.ok) throw new Error("下载失败: " + name);
+          folder.file(name, await res.blob());
+        }
+        downloadAllBtn.textContent = "生成 zip…";
+        const blob = await zip.generateAsync({ type: "blob" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "球衣修衣样张.zip";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      } catch (err) {
+        alert(String(err.message || err));
+      } finally {
+        downloadAllBtn.disabled = false;
+        downloadAllBtn.textContent = old;
+      }
+    });
+
+    fetch("images.json")
+      .then((r) => r.json())
+      .then((list) => {
+        images = Array.isArray(list) ? list : [];
+        images.sort((a, b) => a.localeCompare(b, "zh"));
+        render();
+      })
+      .catch(() => {
+        countEl.textContent = "无法读取图片列表";
+      });
+  </script>
+</body>
+</html>
