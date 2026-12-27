@@ -13,6 +13,7 @@
       --line: #2a3140;
       --accent: #e8b84a;
       --accent-ink: #1a1406;
+      --danger: #e07070;
     }
     * { box-sizing: border-box; }
     body {
@@ -24,6 +25,45 @@
         var(--bg);
       color: var(--text);
       min-height: 100vh;
+    }
+    #lock {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .lock-card {
+      width: min(380px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1.6rem 1.4rem 1.4rem;
+    }
+    .lock-card h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.35rem;
+    }
+    .lock-card p {
+      margin: 0 0 1.1rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .lock-card input {
+      width: 100%;
+      background: #0a0c10;
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 0.7rem 0.8rem;
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+    }
+    .lock-card .err {
+      min-height: 1.2em;
+      color: var(--danger);
+      font-size: 0.85rem;
+      margin: 0 0 0.6rem;
     }
     header {
       padding: 2rem 1.25rem 1rem;
@@ -179,19 +219,33 @@
   </style>
 </head>
 <body>
-  <header>
-    <h1>球衣修衣样张</h1>
-    <p class="sub">一个链接查看全部样张 · 支持单张下载 / 打包下载</p>
-    <div class="toolbar">
-      <span class="count" id="count">加载中…</span>
-      <input class="search" id="search" type="search" placeholder="搜索文件名…" />
-      <button type="button" class="primary" id="downloadAll">打包下载全部</button>
+  <div id="lock">
+    <div class="lock-card">
+      <h1>球衣修衣样张</h1>
+      <p>请输入相册密码后查看</p>
+      <form id="lockForm">
+        <input id="pwd" type="password" autocomplete="current-password" placeholder="相册密码" autofocus />
+        <p class="err" id="lockErr"></p>
+        <button type="submit" class="primary" style="width:100%;justify-content:center">进入相册</button>
+      </form>
     </div>
-  </header>
-  <main>
-    <div class="grid" id="grid"></div>
-  </main>
-  <footer>GitHub Pages 图册 · 右键图片也可另存为</footer>
+  </div>
+
+  <div id="app" class="hidden">
+    <header>
+      <h1>球衣修衣样张</h1>
+      <p class="sub">一个链接查看全部样张 · 支持单张下载 / 打包下载</p>
+      <div class="toolbar">
+        <span class="count" id="count">加载中…</span>
+        <input class="search" id="search" type="search" placeholder="搜索文件名…" />
+        <button type="button" class="primary" id="downloadAll">打包下载全部</button>
+      </div>
+    </header>
+    <main>
+      <div class="grid" id="grid"></div>
+    </main>
+    <footer>GitHub Pages 图册 · 右键图片也可另存为</footer>
+  </div>
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
     <div class="lightbox-inner">
@@ -208,6 +262,45 @@
 
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script>
+    // 密码哈希（SHA-256），页面不存明文
+    const PASS_HASH = "7c6ee32bfafd0bb2e1e65c3f43f1a259ae5896f18cd7e0418d4e3b41a6ab8006";
+    const UNLOCK_KEY = "jersey-gallery-unlocked-v1";
+
+    const lockEl = document.getElementById("lock");
+    const appEl = document.getElementById("app");
+    const lockForm = document.getElementById("lockForm");
+    const pwdEl = document.getElementById("pwd");
+    const lockErr = document.getElementById("lockErr");
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const buf = await crypto.subtle.digest("SHA-256", data);
+      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function showApp() {
+      lockEl.classList.add("hidden");
+      appEl.classList.remove("hidden");
+      bootGallery();
+    }
+
+    lockForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      lockErr.textContent = "";
+      const hash = await sha256Hex(pwdEl.value || "");
+      if (hash !== PASS_HASH) {
+        lockErr.textContent = "密码错误";
+        pwdEl.select();
+        return;
+      }
+      sessionStorage.setItem(UNLOCK_KEY, "1");
+      showApp();
+    });
+
+    if (sessionStorage.getItem(UNLOCK_KEY) === "1") {
+      showApp();
+    }
+
     const grid = document.getElementById("grid");
     const countEl = document.getElementById("count");
     const searchEl = document.getElementById("search");
@@ -218,8 +311,8 @@
     const lbDownload = document.getElementById("lbDownload");
     const lbClose = document.getElementById("lbClose");
 
-    // 保持 images.json 顺序：最新文件在前
     let images = [];
+    let galleryStarted = false;
 
     function pathOf(name) {
       return "images/" + encodeURIComponent(name).replace(/%2F/g, "/");
@@ -266,67 +359,71 @@
       lbImg.removeAttribute("src");
     }
 
-    grid.addEventListener("click", (e) => {
-      const btn = e.target.closest("button.thumb");
-      if (!btn) return;
-      openLightbox(btn.dataset.name);
-    });
-    lbClose.addEventListener("click", closeLightbox);
-    lightbox.addEventListener("click", (e) => {
-      if (e.target === lightbox) closeLightbox();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeLightbox();
-    });
-    searchEl.addEventListener("input", () => render(searchEl.value));
+    function bootGallery() {
+      if (galleryStarted) return;
+      galleryStarted = true;
 
-    downloadAllBtn.addEventListener("click", async () => {
-      if (!window.JSZip) {
-        alert("打包库加载失败，请单张下载，或检查网络后刷新。");
-        return;
-      }
-      downloadAllBtn.disabled = true;
-      const old = downloadAllBtn.textContent;
-      downloadAllBtn.textContent = "打包中…";
-      try {
-        const zip = new JSZip();
-        const folder = zip.folder("球衣修衣样张");
-        let done = 0;
-        for (const item of images) {
-          const name = item.name;
-          downloadAllBtn.textContent = `打包中 ${++done}/${images.length}`;
-          const res = await fetch(pathOf(name));
-          if (!res.ok) throw new Error("下载失败: " + name);
-          folder.file(name, await res.blob());
-        }
-        downloadAllBtn.textContent = "生成 zip…";
-        const blob = await zip.generateAsync({ type: "blob" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "球衣修衣样张.zip";
-        a.click();
-        URL.revokeObjectURL(a.href);
-      } catch (err) {
-        alert(String(err.message || err));
-      } finally {
-        downloadAllBtn.disabled = false;
-        downloadAllBtn.textContent = old;
-      }
-    });
-
-    fetch("images.json")
-      .then((r) => r.json())
-      .then((list) => {
-        const raw = Array.isArray(list) ? list : [];
-        // 兼容旧格式（纯文件名字符串）；新格式含 mtime，已按最新在前排好
-        images = raw.map((x) =>
-          typeof x === "string" ? { name: x, mtime: 0 } : { name: x.name, mtime: x.mtime || 0 }
-        );
-        render();
-      })
-      .catch(() => {
-        countEl.textContent = "无法读取图片列表";
+      grid.addEventListener("click", (e) => {
+        const btn = e.target.closest("button.thumb");
+        if (!btn) return;
+        openLightbox(btn.dataset.name);
       });
+      lbClose.addEventListener("click", closeLightbox);
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox) closeLightbox();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeLightbox();
+      });
+      searchEl.addEventListener("input", () => render(searchEl.value));
+
+      downloadAllBtn.addEventListener("click", async () => {
+        if (!window.JSZip) {
+          alert("打包库加载失败，请单张下载，或检查网络后刷新。");
+          return;
+        }
+        downloadAllBtn.disabled = true;
+        const old = downloadAllBtn.textContent;
+        downloadAllBtn.textContent = "打包中…";
+        try {
+          const zip = new JSZip();
+          const folder = zip.folder("球衣修衣样张");
+          let done = 0;
+          for (const item of images) {
+            const name = item.name;
+            downloadAllBtn.textContent = `打包中 ${++done}/${images.length}`;
+            const res = await fetch(pathOf(name));
+            if (!res.ok) throw new Error("下载失败: " + name);
+            folder.file(name, await res.blob());
+          }
+          downloadAllBtn.textContent = "生成 zip…";
+          const blob = await zip.generateAsync({ type: "blob" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "球衣修衣样张.zip";
+          a.click();
+          URL.revokeObjectURL(a.href);
+        } catch (err) {
+          alert(String(err.message || err));
+        } finally {
+          downloadAllBtn.disabled = false;
+          downloadAllBtn.textContent = old;
+        }
+      });
+
+      fetch("images.json")
+        .then((r) => r.json())
+        .then((list) => {
+          const raw = Array.isArray(list) ? list : [];
+          images = raw.map((x) =>
+            typeof x === "string" ? { name: x, mtime: 0 } : { name: x.name, mtime: x.mtime || 0 }
+          );
+          render();
+        })
+        .catch(() => {
+          countEl.textContent = "无法读取图片列表";
+        });
+    }
   </script>
 </body>
 </html>
